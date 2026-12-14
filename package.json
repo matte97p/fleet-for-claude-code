@@ -1,8 +1,8 @@
 {
   "name": "claude-fleet",
-  "displayName": "Fleet for Claude Code",
-  "description": "Unofficial multi-session manager for Claude Code — run and monitor N concurrent chats from one panel. Not affiliated with Anthropic.",
-  "version": "0.0.20",
+  "displayName": "Fleet, powered by Claude",
+  "description": "Unofficial multi-session manager built on the Claude Agent SDK: run and monitor N concurrent agent chats from one panel. Uses your Anthropic API key. Not affiliated with Anthropic.",
+  "version": "0.1.0",
   "publisher": "matte97p",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -64,6 +64,10 @@
         "command": "claudeFleet.newFolder",
         "title": "Fleet: New Folder",
         "icon": "$(new-folder)"
+      },
+      {
+        "command": "claudeFleet.setApiKey",
+        "title": "Fleet: Set Anthropic API Key"
       },
       {
         "command": "claudeFleet.openChat",
@@ -165,12 +169,12 @@
       ]
     },
     "configuration": {
-      "title": "Fleet for Claude Code",
+      "title": "Fleet",
       "properties": {
         "claudeFleet.pathToClaudeExecutable": {
           "type": "string",
           "default": "",
-          "description": "Optional absolute path to the `claude` CLI binary. Leave empty to use the binary bundled with the Agent SDK. Set this if the SDK cannot locate a logged-in `claude`."
+          "description": "Optional absolute path to the `claude` CLI binary. Leave empty to use the binary bundled with the Agent SDK."
         },
         "claudeFleet.defaultCwd": {
           "type": "string",
@@ -188,13 +192,13 @@
             "claude-fable-5"
           ],
           "enumItemLabels": [
-            "Default (SDK/subscription default)",
+            "Default (SDK default)",
             "Opus 4.8",
             "Sonnet 5",
             "Haiku 4.5",
             "Fable 5"
           ],
-          "markdownDescription": "Model used for **new chats**. Empty = the SDK/subscription default. You can also type any other model id."
+          "markdownDescription": "Model used for **new chats**. Empty = the SDK default. You can also type any other model id."
         },
         "claudeFleet.defaultEffort": {
           "type": "string",
@@ -232,7 +236,7 @@
             "Plan mode",
             "Auto mode ⚠"
           ],
-          "markdownDescription": "Default **permission mode** for new chats (Claude Code names). `Auto mode` runs tools without asking — use with care."
+          "markdownDescription": "Default **permission mode** for new chats (Claude Code names). `Auto mode` runs tools without asking: use with care."
         },
         "claudeFleet.loadProjectMcp": {
           "type": "boolean",

@@ -7,46 +7,62 @@ const pexec = promisify(execFile);
 export interface AuthEnvResult {
   /** Environment to hand each ChatSession subprocess. */
   env: NodeJS.ProcessEnv;
-  /** True if we stripped an ANTHROPIC_API_KEY that would have overridden the subscription. */
-  strippedApiKey: boolean;
+  /** True if the env carries an API-based auth method (API key, gateway token,
+   *  Bedrock, Vertex or Foundry). Sessions refuse to start without one. */
+  hasApiAuth: boolean;
   /** Resolved path to a `claude` binary, if we found one to prefer. */
   claudePath?: string;
   /** Human-readable notes for the status/preflight message. */
   notes: string[];
 }
 
+/** Env vars that select an API-billed provider instead of the Anthropic API key. */
+const PROVIDER_FLAGS = ["CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY"];
+
+/** Shown when no API auth is configured. Fleet never falls back to a claude.ai login. */
+export const NO_API_AUTH_MESSAGE =
+  "Fleet needs an Anthropic API key (or Bedrock, Vertex or Foundry credentials). " +
+  "Run \"Fleet: Set Anthropic API Key\" or set ANTHROPIC_API_KEY. " +
+  "Fleet does not use a claude.ai subscription login.";
+
+/** True if `env` selects an API-based auth method. */
+export function hasApiAuth(env: NodeJS.ProcessEnv): boolean {
+  if (env.ANTHROPIC_API_KEY || env.ANTHROPIC_AUTH_TOKEN) return true;
+  return PROVIDER_FLAGS.some((k) => env[k] === "1" || env[k] === "true");
+}
+
 /**
- * Build the subprocess environment so the SDK uses the user's **subscription**
- * login rather than pay-per-token API billing.
+ * Build the subprocess environment for a session.
  *
- * Auth precedence in claude-code is: API key > OAuth token > subscription OAuth.
- * So to force the subscription we must ensure ANTHROPIC_API_KEY (and the auth
- * token) are NOT present in the env we pass to the subprocess.
+ * Fleet authenticates only with API-based methods: an Anthropic API key (from
+ * VS Code's secret storage or the environment), an API gateway token, or a
+ * cloud provider. Anthropic does not allow third-party tools to offer
+ * claude.ai login, so a subscription OAuth token is removed from the env and a
+ * session without API auth does not start (see ChatSession.startQuery).
  */
 export async function buildAuthEnv(
-  configuredClaudePath: string
+  configuredClaudePath: string,
+  apiKey?: string
 ): Promise<AuthEnvResult> {
   const notes: string[] = [];
   const env: NodeJS.ProcessEnv = { ...process.env };
 
-  let strippedApiKey = false;
-  if (env.ANTHROPIC_API_KEY) {
-    delete env.ANTHROPIC_API_KEY;
-    strippedApiKey = true;
-    notes.push(
-      "Removed ANTHROPIC_API_KEY from the session environment so Claude Fleet uses your subscription login instead of pay-per-token API billing."
-    );
+  if (apiKey) {
+    env.ANTHROPIC_API_KEY = apiKey;
+    notes.push("Using the Anthropic API key saved in VS Code secret storage.");
   }
-  // ANTHROPIC_AUTH_TOKEN also outranks the subscription; drop it too.
-  if (env.ANTHROPIC_AUTH_TOKEN) {
-    delete env.ANTHROPIC_AUTH_TOKEN;
-    notes.push("Removed ANTHROPIC_AUTH_TOKEN so the subscription login is used.");
+  // A subscription OAuth token must never authenticate a Fleet session.
+  if (env.CLAUDE_CODE_OAUTH_TOKEN) {
+    delete env.CLAUDE_CODE_OAUTH_TOKEN;
+    notes.push("Ignored CLAUDE_CODE_OAUTH_TOKEN: Fleet does not use claude.ai subscription login.");
   }
+  const apiAuth = hasApiAuth(env);
+  if (!apiAuth) notes.push(NO_API_AUTH_MESSAGE);
 
   // Detach our background subprocess from the VS Code IDE integration. If the
   // `claude` we spawn inherits the IDE-connection vars, it attaches to the
   // running editor and the official Claude Code extension reacts by opening
-  // Monaco-based diff/lock UI — which, with its web workers failing, spins the
+  // Monaco-based diff/lock UI, which, with its web workers failing, spins the
   // main renderer into an infinite loop and freezes the whole window. Our
   // sessions must run headless (no IDE attach), so strip those vars.
   const idePrefixes = ["CLAUDE_CODE_SSE_PORT", "CLAUDE_CODE_IDE", "ENABLE_IDE_INTEGRATION"];
@@ -62,7 +78,7 @@ export async function buildAuthEnv(
   }
 
   const claudePath = await resolveClaude(configuredClaudePath, notes);
-  return { env, strippedApiKey, claudePath, notes };
+  return { env, hasApiAuth: apiAuth, claudePath, notes };
 }
 
 async function resolveClaude(
@@ -99,10 +115,10 @@ async function resolveClaude(
       return p;
     }
   } catch {
-    /* fall through — SDK will use its bundled binary */
+    /* fall through: SDK will use its bundled binary */
   }
   notes.push(
-    "No external claude binary found; relying on the one bundled with the Agent SDK. If chats fail to authenticate, set claudeFleet.pathToClaudeExecutable or run `claude login` in a terminal."
+    "No external claude binary found; relying on the one bundled with the Agent SDK."
   );
   return undefined;
 }

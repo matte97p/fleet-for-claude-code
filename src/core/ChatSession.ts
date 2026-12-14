@@ -30,6 +30,7 @@ import {
   summarizeResult,
   contextWindowForModel,
 } from "../../shared/parsers";
+import { hasApiAuth, NO_API_AUTH_MESSAGE } from "./AuthPreflight";
 
 // The SDK is a pure-ESM package; the extension bundle is CJS. A static
 // `require()` of it throws ERR_REQUIRE_ESM, so we load it via dynamic import()
@@ -57,8 +58,8 @@ export interface ChatSessionInit {
   config?: ChatConfig;
   resumeSessionId?: string;
   pathToClaudeCodeExecutable?: string;
-  /** Environment for the subprocess. We deliberately strip ANTHROPIC_API_KEY
-   *  so the SDK falls back to the logged-in subscription (see AuthPreflight). */
+  /** Environment for the subprocess. It must carry API-based auth (see
+   *  AuthPreflight): Fleet never falls back to a claude.ai subscription login. */
   env: NodeJS.ProcessEnv;
   /** When true, load the cwd's `.mcp.json` and pass its servers to the SDK
    *  (project `.mcp.json` servers aren't auto-approved in headless mode). */
@@ -524,6 +525,7 @@ export class ChatSession extends EventEmitter {
   private async startQuery(): Promise<void> {
     this.starting = true;
     try {
+      if (!hasApiAuth(this.env)) throw new Error(NO_API_AUTH_MESSAGE);
       const { query } = await loadSdk();
       const c = this.config;
       const projectMcp = this.projectMcpServers();
