@@ -1,17 +1,16 @@
-# Fleet, powered by Claude
+# Fleet for Claude Code
 
 > **Unofficial.** Fleet is a third-party tool. It is **not affiliated with, endorsed by, or
 > sponsored by Anthropic**. "Claude", "Claude Code", and "Anthropic" are trademarks of
-> Anthropic, PBC. Fleet is built on the Claude Agent SDK and authenticates with **your own
-> Anthropic API key**.
+> Anthropic, PBC. Fleet is built on the Claude Agent SDK and uses your own Claude login.
 
-A VS Code extension to **run and monitor N concurrent agent sessions** from one place.
+A VS Code extension to **run and monitor N concurrent Claude Code sessions** from one place.
 A sidebar lists your chats (organized into folders) with a **live status badge** each
-(idle, thinking, writing, needs-permission, error) and a panel lets you chat, watch the
+— idle / running / needs-permission / error — and a panel lets you chat, watch the
 response stream, and approve or deny tool permissions.
 
 It uses the **[Claude Agent SDK](https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk)**
-under the hood (the same engine as Claude Code), so you get real tools, permissions,
+under the hood — the same engine as Claude Code — so you get real tools, permissions,
 skills and MCP, not a reimplementation.
 
 ## Demo
@@ -24,28 +23,24 @@ skills and MCP, not a reimplementation.
   To add the images: capture them from the running extension (⌘⇧4 on macOS),
   save the PNGs under media/screenshots/ with the exact names below, then commit +
   push. The URLs are ABSOLUTE raw.githubusercontent.com links (pointing at `main`)
-  on purpose: the VS Code Marketplace does NOT resolve relative image paths, so
+  on purpose — the VS Code Marketplace does NOT resolve relative image paths, so
   relative links would render on GitHub but break on the Marketplace listing.
 -->
 
 | | |
 |---|---|
-| **Sessions panel**: live status per chat<br>![Sessions panel](https://raw.githubusercontent.com/matte97p/fleet-for-claude-code/main/media/screenshots/sessions.png) | **Chat view**: streaming, rich markdown, tools<br>![Chat view](https://raw.githubusercontent.com/matte97p/fleet-for-claude-code/main/media/screenshots/chat.png) |
-| **Model / reasoning / mode** selectors<br>![Selectors](https://raw.githubusercontent.com/matte97p/fleet-for-claude-code/main/media/screenshots/selectors.png) | **Usage & MCP**: token usage + MCP status<br>![Usage and MCP](https://raw.githubusercontent.com/matte97p/fleet-for-claude-code/main/media/screenshots/usage-mcp.png) |
+| **Sessions panel** — live status per chat<br>![Sessions panel](https://raw.githubusercontent.com/matte97p/fleet-for-claude-code/main/media/screenshots/sessions.png) | **Chat view** — streaming, rich markdown, tools<br>![Chat view](https://raw.githubusercontent.com/matte97p/fleet-for-claude-code/main/media/screenshots/chat.png) |
+| **Model / reasoning / mode** selectors<br>![Selectors](https://raw.githubusercontent.com/matte97p/fleet-for-claude-code/main/media/screenshots/selectors.png) | **Usage & MCP** — plan usage + MCP status<br>![Usage and MCP](https://raw.githubusercontent.com/matte97p/fleet-for-claude-code/main/media/screenshots/usage-mcp.png) |
 
-## Auth: your Anthropic API key
+## Auth: uses your Claude subscription (not API billing)
 
-Fleet authenticates **only with API-based methods**, as the Agent SDK terms require for
-third-party tools:
+The extension deliberately **removes `ANTHROPIC_API_KEY` / `ANTHROPIC_AUTH_TOKEN`** from
+the session environment so the SDK falls back to your logged-in Claude **subscription**
+(Pro/Max/Team/Enterprise). Verified on this machine: `apiKeySource = none`.
 
-- an Anthropic API key, saved with **Fleet: Set Anthropic API Key** (stored in VS Code's
-  secret storage, never in settings), or `ANTHROPIC_API_KEY` in the environment;
-- or Amazon Bedrock, Google Vertex AI or Microsoft Foundry, configured through the usual
-  `CLAUDE_CODE_USE_*` environment variables.
-
-Fleet **does not use a claude.ai subscription login**. Without one of the methods above a
-chat does not start and Fleet tells you how to set a key. Usage is billed to your API
-account.
+If chats fail to authenticate, run `claude login` in a terminal once, or set
+`claudeFleet.pathToClaudeExecutable` to a logged-in `claude` binary. (The SDK also ships a
+bundled binary, which is enough on most machines.)
 
 ## Architecture
 
@@ -59,7 +54,7 @@ src/
                        - canUseTool → surfaces permission prompts to the UI
                        - loads the pure-ESM SDK via dynamic import()
     SessionManager.ts  owns all live ChatSessions; re-emits per-chat updates
-    AuthPreflight.ts   checks API auth, locates a claude binary
+    AuthPreflight.ts   strips API key, locates a claude binary
   extension/
     extension.ts       activation, commands, rehydrate persisted chats on startup
     FolderStore.ts     folders + chat metadata persisted in globalState
@@ -83,14 +78,14 @@ npm run build      # builds webview (Vite) + extension (esbuild)
 Then press **F5** in VS Code (or run the "Run Claude Fleet" launch config) to open an
 Extension Development Host with Claude Fleet in the activity bar.
 
-- **New Chat / New Folder**: from the view title bar
+- **New Chat / New Folder** — from the view title bar
 - Click a chat to open its panel; type and press **Enter** to send
 - When a chat needs a tool permission it turns yellow and shows an **Allow / Deny** card
 - **Stop** interrupts a running turn
 
 ## Status / roadmap
 
-Working: multi-session, live status, folders, streaming, permissions, API key auth,
+Working: multi-session, live status, folders, streaming, permissions, subscription auth,
 session resume across restarts.
 
 Not yet: drag-and-drop reordering into folders, a grid "dashboard" of all chats at once,
@@ -101,4 +96,4 @@ next turn).
 
 ---
 
-<sub>🌐 Built by **Matteo Perino**, [matteoperino.dev](https://matteoperino.dev)</sub>
+<sub>🌐 Built by **Matteo Perino** — [matteoperino.dev](https://matteoperino.dev)</sub>

@@ -1,6 +1,5 @@
 import * as vscode from "vscode";
 import { SessionManager } from "../core/SessionManager";
-import { NO_API_AUTH_MESSAGE } from "../core/AuthPreflight";
 import { FolderStore } from "./FolderStore";
 import { SidebarProvider } from "./SidebarProvider";
 import { ChatPanel } from "./ChatPanel";
@@ -98,10 +97,7 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
   const cfg = vscode.workspace.getConfiguration("claudeFleet");
   const configuredClaudePath = cfg.get<string>("pathToClaudeExecutable", "");
 
-  const API_KEY_SECRET = "claudeFleet.anthropicApiKey";
-  const sessions = new SessionManager(configuredClaudePath, () =>
-    Promise.resolve(ctx.secrets.get(API_KEY_SECRET))
-  );
+  const sessions = new SessionManager(configuredClaudePath);
   // Load each chat's cwd `.mcp.json` servers into the SDK (they aren't
   // auto-approved in headless mode). Default on; toggle in settings.
   sessions.loadProjectMcp = cfg.get<boolean>("loadProjectMcp", true);
@@ -157,12 +153,12 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
 
   ctx.subscriptions.push(
     vscode.commands.registerCommand("claudeFleet.newChat", async () => {
-      // Fleet authenticates only with an API key (or a cloud provider): stop here if there is none.
+      // Warn once if preflight had to strip an API key or couldn't find claude.
       const auth = await sessions.preflight();
-      if (!auth.hasApiAuth) {
-        const choice = await vscode.window.showErrorMessage(NO_API_AUTH_MESSAGE, "Set API Key");
-        if (choice) await vscode.commands.executeCommand("claudeFleet.setApiKey");
-        return;
+      if (auth.strippedApiKey) {
+        void vscode.window.showInformationMessage(
+          "Claude Fleet: using your Claude subscription login (ignored ANTHROPIC_API_KEY)."
+        );
       }
       const title = await vscode.window.showInputBox({
         prompt: "Chat title",
@@ -192,22 +188,6 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
       ChatPanel.show(ctx, sessions, store, chat.id);
     }),
 
-    vscode.commands.registerCommand("claudeFleet.setApiKey", async () => {
-      const key = await vscode.window.showInputBox({
-        prompt: "Anthropic API key (saved in VS Code secret storage). Leave empty to remove it.",
-        password: true,
-        ignoreFocusOut: true,
-      });
-      if (key === undefined) return;
-      if (key.trim()) await ctx.secrets.store(API_KEY_SECRET, key.trim());
-      else await ctx.secrets.delete(API_KEY_SECRET);
-      sessions.resetAuth();
-      void vscode.window.showInformationMessage(
-        key.trim()
-          ? "Fleet: API key saved. New chats will use it."
-          : "Fleet: API key removed."
-      );
-    }),
     vscode.commands.registerCommand("claudeFleet.newFolder", async () => {
       const title = await vscode.window.showInputBox({
         prompt: "Folder name",

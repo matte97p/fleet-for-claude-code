@@ -25,11 +25,7 @@ export class SessionManager extends EventEmitter {
    *  set by the extension host at activation). */
   loadProjectMcp = true;
 
-  constructor(
-    private configuredClaudePath: string,
-    /** Reads the API key saved in VS Code secret storage, if any. */
-    private readApiKey: () => Promise<string | undefined> = async () => undefined
-  ) {
+  constructor(private configuredClaudePath: string) {
     super();
   }
 
@@ -56,14 +52,9 @@ export class SessionManager extends EventEmitter {
 
   async preflight(): Promise<AuthEnvResult> {
     if (!this.auth) {
-      this.auth = await buildAuthEnv(this.configuredClaudePath, await this.readApiKey());
+      this.auth = await buildAuthEnv(this.configuredClaudePath);
     }
     return this.auth;
-  }
-
-  /** Forget the cached auth env, e.g. after the API key changed. New chats pick it up. */
-  resetAuth(): void {
-    this.auth = undefined;
   }
 
   list(): ChatSession[] {
